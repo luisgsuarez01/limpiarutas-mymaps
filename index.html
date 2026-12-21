@@ -25,7 +25,7 @@
           LimpiaRutas <span class="text-blue-600">GPS + Excel</span>
         </h1>
         <p class="text-sm text-slate-600 mt-1">
-          Pega tus direcciones para generar el Excel o sube tu archivo con <strong>Latitud</strong> y <strong>Longitud</strong> para ver los puntos exactos en el mapa.
+          Pega tus direcciones o sube tu Excel: los pines aparecen automáticamente en el mapa y puedes editar coordenadas exactas si deseas.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -43,9 +43,9 @@
       <!-- Opción A: Subir Excel -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
         <div>
-          <h2 class="text-base font-bold text-slate-800">Opción A: Subir Excel (.xlsx) o CSV con Coordenadas</h2>
+          <h2 class="text-base font-bold text-slate-800">Opción A: Subir Excel (.xlsx) o CSV</h2>
           <p class="text-xs text-slate-500 mt-0.5">
-            Lee columnas <code>Nombre</code>, <code>Teléfono</code>, <code>Dirección</code>, <code>Referencia</code>, <code>Latitud</code> y <code>Longitud</code>.
+            Lee columnas <code>Nombre</code>, <code>Teléfono</code>, <code>Dirección</code>, <code>Referencia</code>, <code>Latitud</code> y <code>Longitud</code> (si faltan coordenadas, las busca en el mapa).
           </p>
         </div>
         <label class="cursor-pointer px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0">
@@ -60,7 +60,7 @@
           Opción B: Pegar direcciones escritas (WhatsApp / Excel)
         </label>
         <p class="text-xs text-slate-500 mb-2">
-          Pega la lista tal como te llega; la app limpia los teléfonos y direcciones para que puedas descargar el archivo <strong>Excel (.xlsx)</strong> o abrir cada punto en Google Maps.
+          Pega la lista tal como te llega; la app limpia los teléfonos y direcciones, busca los pines en el mapa y te deja descargar el <strong>Excel (.xlsx)</strong>.
         </p>
         <textarea
           id="inputTexto"
@@ -72,7 +72,7 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
         ></textarea>
         <div class="mt-3 flex flex-wrap gap-2">
           <button onclick="procesarTexto()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            Procesar direcciones
+            Procesar y ubicar en mapa
           </button>
           <button onclick="limpiarTodo()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition">
             Limpiar todo
@@ -106,18 +106,24 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       </div>
     </section>
 
-    <!-- Mapa interactivo protagonista -->
-    <section id="seccionMapa" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5">
+    <!-- Mapa interactivo SIEMPRE VISIBLE -->
+    <section id="seccionMapa" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Mapa exacto (toca cualquier pin para ir)</h2>
+          <h2 class="text-base font-bold text-slate-900">Mapa de entregas (toca cualquier pin para ir)</h2>
+          <p id="estadoGeocoding" class="text-xs text-slate-500">Listo. Pega direcciones o sube un Excel para ver los pines.</p>
           <p class="text-[11px] text-slate-600 mt-0.5">
             🔵 Pendiente &nbsp;|&nbsp; 🟢 Entregado &nbsp;|&nbsp; 🔴 Tu GPS actual
           </p>
         </div>
-        <button onclick="dibujarMarcadores(true)" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
-          🎯 Centrar todos los pines
-        </button>
+        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+          <button onclick="geocodificarFaltantes()" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg">
+            🔄 Buscar pines faltantes
+          </button>
+          <button onclick="dibujarMarcadores(true)" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
+            🎯 Centrar todos
+          </button>
+        </div>
       </div>
       <div id="map"></div>
       <div id="avisoSinCoords" class="hidden mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3"></div>
@@ -162,6 +168,20 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
     const iconoAzul = mkIcon('blue');
     const iconoVerde = mkIcon('green');
     const iconoRojo = mkIcon('red');
+
+    // Inicializar el mapa SIEMPRE visible al abrir la página
+    function initMap() {
+      if (!mapInstance) {
+        mapInstance = L.map('map').setView([-12.035, -77.035], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+        markersLayer = L.layerGroup().addTo(mapInstance);
+      } else {
+        setTimeout(() => mapInstance.invalidateSize(), 100);
+      }
+    }
+    window.addEventListener('DOMContentLoaded', initMap);
 
     function limpiarTelefono(tel) {
       return String(tel || '').replace(/[^\d]/g, '');
@@ -230,7 +250,7 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
         { nombre: 'Tomas Vargas', telefono: '51935244657', direccion: 'Estación Caquetá, Rímac, Lima, Perú', referencia: 'Av. Caquetá', lat: -12.03895, lon: -77.04305, entregado: false, distanciaKm: null },
         { nombre: 'Maribel Lizarraga', telefono: '913910138', direccion: 'Av. Morro de Arica 130, Rímac, Lima, Perú', referencia: 'Rímac 15094', lat: -12.03320, lon: -77.04190, entregado: false, distanciaKm: null }
       ];
-      abrirVista();
+      abrirVista(false);
     }
 
     function limpiarTodo() {
@@ -240,7 +260,9 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       userLocation = null;
       document.getElementById('panelAcciones').classList.add('hidden');
       document.getElementById('seccionTabla').classList.add('hidden');
-      document.getElementById('seccionMapa').classList.add('hidden');
+      document.getElementById('avisoSinCoords').classList.add('hidden');
+      document.getElementById('estadoGeocoding').textContent = 'Listo. Pega direcciones o sube un Excel para ver los pines.';
+      if (markersLayer) markersLayer.clearLayers();
     }
 
     function procesarTexto() {
@@ -283,7 +305,7 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
         };
       });
 
-      abrirVista();
+      abrirVista(true);
     }
 
     function cargarArchivoExcel(event) {
@@ -331,7 +353,8 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
             return { nombre, telefono, direccion, referencia, lat, lon, entregado, distanciaKm: null };
           });
 
-          abrirVista();
+          const hayFaltantes = registros.some(r => r.lat === null || r.lon === null);
+          abrirVista(hayFaltantes);
         } catch (err) {
           alert('No se pudo leer el archivo. Verifica que sea un .xlsx, .xls o .csv válido.');
         }
@@ -339,26 +362,81 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       reader.readAsArrayBuffer(file);
     }
 
-    function abrirVista() {
+    function abrirVista(autoBuscar) {
+      initMap();
       document.getElementById('panelAcciones').classList.remove('hidden');
       document.getElementById('seccionTabla').classList.remove('hidden');
-
-      const tieneCoords = registros.some(r => r.lat !== null && r.lon !== null);
-      if (tieneCoords) {
-        document.getElementById('seccionMapa').classList.remove('hidden');
-        if (!mapInstance) {
-          mapInstance = L.map('map').setView([-12.04, -77.03], 13);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors'
-          }).addTo(mapInstance);
-          markersLayer = L.layerGroup().addTo(mapInstance);
-        } else {
-          setTimeout(() => mapInstance.invalidateSize(), 100);
-        }
-      }
-
       renderTabla();
       dibujarMarcadores(true);
+      if (autoBuscar) {
+        geocodificarFaltantes();
+      } else {
+        document.getElementById('estadoGeocoding').textContent = 'Pines exactos cargados en el mapa.';
+      }
+    }
+
+    // Buscador 1: ArcGIS World Geocoder
+    async function buscarEnArcGIS(query) {
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(query)}&countryCode=PER&maxLocations=1`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.candidates && data.candidates.length > 0) {
+        const c = data.candidates[0];
+        if (c.score >= 70 && c.location) {
+          return { lat: c.location.y, lon: c.location.x };
+        }
+      }
+      return null;
+    }
+
+    // Buscador 2: Photon (Komoot)
+    async function buscarEnPhoton(query) {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1&lat=-12.03&lon=-77.03`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.features && data.features.length > 0) {
+        const coords = data.features[0].geometry.coordinates;
+        return { lat: coords[1], lon: coords[0] };
+      }
+      return null;
+    }
+
+    async function geocodificarFaltantes() {
+      if (registros.length === 0) return;
+      const estado = document.getElementById('estadoGeocoding');
+      const faltantes = registros.filter(r => r.lat === null || r.lon === null);
+      if (faltantes.length === 0) {
+        estado.textContent = 'Todos los puntos ya tienen coordenadas en el mapa.';
+        return;
+      }
+
+      let encontrados = 0;
+      for (let i = 0; i < registros.length; i++) {
+        const r = registros[i];
+        if (r.lat !== null && r.lon !== null) continue;
+
+        estado.textContent = `Buscando pin (${i + 1}/${registros.length}): ${r.nombre}...`;
+        try {
+          let result = await buscarEnArcGIS(r.direccion);
+          if (!result) result = await buscarEnPhoton(r.direccion);
+          if (result) {
+            r.lat = parseFloat(result.lat.toFixed(6));
+            r.lon = parseFloat(result.lon.toFixed(6));
+            encontrados++;
+            if (userLocation) {
+              r.distanciaKm = calcularDistanciaKm(userLocation[0], userLocation[1], r.lat, r.lon);
+            }
+          }
+        } catch (e) {}
+        renderTabla();
+        dibujarMarcadores(true);
+        await new Promise(res => setTimeout(res, 200));
+      }
+
+      const totalEnMapa = registros.filter(r => r.lat !== null && r.lon !== null).length;
+      estado.textContent = `Listo: ${totalEnMapa} de ${registros.length} puntos ubicados en el mapa.`;
     }
 
     function actualizarContadores() {
@@ -371,9 +449,9 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
 
       const sinCoords = registros.filter(r => r.lat === null || r.lon === null);
       const aviso = document.getElementById('avisoSinCoords');
-      if (sinCoords.length > 0 && conCoords > 0) {
+      if (sinCoords.length > 0 && registros.length > 0) {
         aviso.classList.remove('hidden');
-        aviso.innerHTML = `<strong>Faltan coordenadas en ${sinCoords.length} fila(s):</strong> ${sinCoords.map(r => r.nombre).join(', ')}. Puedes pegarlas en la tabla de abajo y aparecerán en el mapa al instante.`;
+        aviso.innerHTML = `<strong>Faltan coordenadas en ${sinCoords.length} fila(s):</strong> ${sinCoords.map(r => r.nombre).join(', ')}. Puedes pegar su Latitud y Longitud en la tabla o usar el botón azul <strong>Ir (Maps)</strong>.`;
       } else {
         aviso.classList.add('hidden');
       }
@@ -390,7 +468,8 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       if (userLocation && registros[idx].lat !== null && registros[idx].lon !== null) {
         registros[idx].distanciaKm = calcularDistanciaKm(userLocation[0], userLocation[1], registros[idx].lat, registros[idx].lon);
       }
-      abrirVista();
+      renderTabla();
+      dibujarMarcadores(true);
     }
 
     function renderTabla() {
