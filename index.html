@@ -1,1 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LimpiaRutas MyMaps – Limpiador de Direcciones para Reparto</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS para exportación real a Excel (.xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              dark: '#1F4E78',
+              darker: '#163A5A',
+              light: '#EBF2F7',
+              accent: '#10B981',
+              accentHover: '#059669'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
+  <!-- Barra superior -->
+  <header class="bg-brand-dark text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-accent flex items-center justify-center shadow-inner shrink-0">
+          <!-- Icono de Pin / Ruta SVG -->
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-4.418-4.03-7-7.448-7-10.5a7 7 0 1114 0c0 3.052-2.582 6.47-7 10.5z" />
+            <circle cx="12" cy="10.5" r="2.5" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight leading-tight">LimpiaRutas MyMaps</h1>
+          <p class="text-xs text-blue-100">Prepara y limpia tus direcciones de reparto en Perú para Google My Maps</p>
+        </div>
+      </div>
+      <button onclick="toggleGuide()" class="self-start sm:self-auto inline-flex items-center gap-2 text-xs font-medium bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg transition">
+        <svg class="w-4 h-4 text-brand-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        ¿Cómo subir y compartir?
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+    <!-- Notificación / Toast (sin alert()) -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 transition-all">
+      <span id="toastIcon" class="w-2.5 h-2.5 rounded-full bg-brand-accent"></span>
+      <span id="toastMsg">Acción completada</span>
+    </div>
+
+    <!-- Panel colapsable de guía rápida -->
+    <section id="guidePanel" class="hidden bg-white border border-blue-200 rounded-2xl p-5 shadow-sm">
+      <div class="flex items-start justify-between gap-4 mb-3">
+        <h2 class="text-sm font-bold text-brand-dark uppercase tracking-wider">3 pasos para subir a Google My Maps y compartir por WhatsApp</h2>
+        <button onclick="toggleGuide()" class="text-slate-400 hover:text-slate-600 text-sm font-semibold">Cerrar ✕</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div class="bg-brand-light/70 rounded-xl p-4">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-dark text-white text-xs font-bold mb-2">1</span>
+          <h3 class="font-semibold text-slate-800 mb-1">Importa tu archivo</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">Entra a <strong>google.com/mymaps</strong>, crea un mapa nuevo, pulsa <strong>Importar</strong> y sube el Excel o CSV descargado aquí.</p>
+        </div>
+        <div class="bg-brand-light/70 rounded-xl p-4">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-dark text-white text-xs font-bold mb-2">2</span>
+          <h3 class="font-semibold text-slate-800 mb-1">Elige las columnas</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">Para ubicar los pines selecciona <strong>Dirección (Mapa)</strong> y para el título de cada marcador elige <strong>Nombre</strong>.</p>
+        </div>
+        <div class="bg-brand-light/70 rounded-xl p-4">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-accent text-white text-xs font-bold mb-2">3</span>
+          <h3 class="font-semibold text-slate-800 mb-1">Comparte por WhatsApp</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">Haz clic en <strong>Compartir</strong>, activa <em>"Cualquier persona con el vínculo puede ver"</em>, copia el enlace y envíalo al repartidor.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de entrada de texto -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">1. Pega tu lista de direcciones</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Copia directo desde Excel/WhatsApp (formato: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-brand-dark">Nombre [Tab] Teléfono [Tab] Ciudad [Tab] Distrito [Tab] Dirección</code>).</p>
+        </div>
+        <button onclick="loadExampleData()" class="inline-flex items-center justify-center gap-2 text-xs font-semibold text-brand-dark bg-brand-light hover:bg-blue-100 border border-blue-200 px-3.5 py-2 rounded-xl transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Cargar ejemplo (Rímac)
+        </button>
+      </div>
+
+      <textarea
+        id="rawInput"
+        rows="7"
+        placeholder="Pega aquí las líneas de direcciones (una por cliente)..."
+        class="w-full rounded-xl border border-slate-300 focus:border-brand-dark focus:ring-2 focus:ring-brand-dark/20 p-3.5 text-sm font-mono bg-slate-50/60 placeholder:text-slate-400 outline-none transition resize-y"
+      ></textarea>
+
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button onclick="processInput()" class="inline-flex items-center gap-2 bg-brand-dark hover:bg-brand-darker text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4 text-brand-accent" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Procesar y Limpiar Direcciones
+        </button>
+        <button onclick="clearAll()" class="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 font-medium text-sm px-4 py-2.5 rounded-xl transition">
+          Limpiar todo
+        </button>
+      </div>
+    </section>
+
+    <!-- Tarjetas de resumen -->
+    <section id="summaryCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total de registros</p>
+          <p id="statTotal" class="text-2xl font-bold text-brand-dark mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-brand-light flex items-center justify-center text-brand-dark">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Listos para My Maps</p>
+          <p id="statReady" class="text-2xl font-bold text-brand-accent mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center text-brand-accent">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Requieren revisión</p>
+          <p id="statReview" class="text-2xl font-bold text-amber-500 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center text-amber-500">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabla editable de resultados y botones de exportación -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">2. Revisa, edita y exporta tus rutas</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Haz clic en cualquier celda de <strong>Dirección (Mapa)</strong> para ajustarla o usa el botón <strong>Simplificar</strong> en los casos con Mz/Lt.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="exportCSV()" id="btnCSV" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition disabled:opacity-40" disabled>
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Descargar CSV (UTF-8)
+          </button>
+          <button onclick="exportExcel()" id="btnXLSX" class="inline-flex items-center gap-2 bg-brand-accent hover:bg-brand-accentHover text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition disabled:opacity-40" disabled>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Descargar Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[900px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <th class="py-3 px-4 w-10 text-center">#</th>
+              <th class="py-3 px-4 w-44">Nombre</th>
+              <th class="py-3 px-4 w-32">Teléfono</th>
+              <th class="py-3 px-4 w-28">Distrito</th>
+              <th class="py-3 px-4 min-w-[260px]">Dirección (Mapa) <span class="text-brand-accent font-normal lowercase">(editable)</span></th>
+              <th class="py-3 px-4 min-w-[220px]">Dirección Original / Referencia</th>
+              <th class="py-3 px-4 w-40 text-center">Estado</th>
+              <th class="py-3 px-3 w-12 text-center"></th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody" class="divide-y divide-slate-100 text-sm">
+            <tr>
+              <td colspan="8" class="py-12 px-4 text-center text-slate-400 text-sm">
+                Aún no hay direcciones procesadas. Pega tu lista arriba o pulsa <strong>"Cargar ejemplo (Rímac)"</strong> para probar.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center text-xs text-slate-400">
+    LimpiaRutas MyMaps • Procesamiento 100% local en tu navegador (tus datos no se suben a ningún servidor).
+  </footer>
+
+  <script>
+    // Estado global de registros procesados
+    let records = [];
+
+    // Datos de ejemplo basados en casos reales de Rímac, Lima
+    const EXAMPLE_DATA = `Kiara celeste Chávez Arévalo\t51.907.333.719\tLIMA\tRÍMAC\tAquilino san jara mzblote3 flor de amancaes rimacescaleras negra de caracol
+NANCY\t948 220 219\tLIMA\tRÍMAC\tcalle 5 847
+Elizabeth Guibovich\t951.588.614\tLIMA\tRÍMAC\tAv. El Sol 759 Rimac
+ZOILA GREGORIA GARCIA RAMOS\t950.768.182\tLIMA\tRÍMAC\tAvenida el sol 779 ciudad y campo RIMAC - A media cuadra del tambo
+Tomas Vargas\t51.935.244.657\tLIMA\tRÍMAC\tFrente a la estación Caquetá Av Caquetá
+María Elena Gamarra López\t51.951.871.502\tLIMA\tRÍMAC\tYzaguirre # 226 1er piso Urb La Huerta (Cuadra 2 Av. Aylcazar y antes de la Alameda de los Descalzos ) Terminando prolongación Tacna a la Izquierda
+Marleny Vargas Concha\t51.987.287.457\tLIMA\tRÍMAC\tMariscal Gamarra 198- Rimac Altura cuadra 2 Ramón Espinoza
+LUIS MACEDA\t903.028.516\tLIMA\tRÍMAC\tEL CORREGIDOR 336 URB EL MANZANO-
+Susy pilar tacora oyola\t51.979.052.445\tLIMA\tRÍMAC\tCalle 9 MZ P2 LT25-A Último paradero del 22
+Monica\t51.938.749.489\tLIMA\tRÍMAC\tPsje. San José Mz L Lt 10, Huascarán Llamar antes de llegar
+Lupe Vargas\t51.991.405.905\tLIMA\tRÍMAC\tJr. Gral. Pezet 212 ENTREGAR DE 7 AM A 2 PM O DE 6 A 8 PM
+Maribel lizarraga\t913.910.138\tLIMA\tRÍMAC\tAv. Morro de Arica 130, Rímac 15094
+Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimac Alt cdra 2 alcazar`;
+
+    // Mostrar notificación toast temporal
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMsg');
+      text.textContent = msg;
+      icon.className = `w-2.5 h-2.5 rounded-full ${type === 'warn' ? 'bg-amber-400' : 'bg-brand-accent'}`;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    // Mostrar/ocultar guía rápida
+    function toggleGuide() {
+      document.getElementById('guidePanel').classList.toggle('hidden');
+    }
+
+    // Cargar ejemplo en el textarea
+    function loadExampleData() {
+      document.getElementById('rawInput').value = EXAMPLE_DATA;
+      showToast('Ejemplo de Rímac cargado. Pulsa "Procesar y Limpiar".');
+    }
+
+    // Limpiar todo
+    function clearAll() {
+      document.getElementById('rawInput').value = '';
+      records = [];
+      renderTable();
+      showToast('Datos limpiados.', 'warn');
+    }
+
+    // Formatear nombre/distrito en Capitalizado limpio
+    function toTitleCase(str) {
+      if (!str) return '';
+      return str
+        .toLowerCase()
+        .replace(/\b([a-záéíóúñ])/g, (m) => m.toUpperCase())
+        .trim();
+    }
+
+    // Limpiar teléfono (dejar solo dígitos)
+    function cleanPhone(phone) {
+      return (phone || '').replace(/\D+/g, '');
+    }
+
+    // Detectar patrones problemáticos para Google My Maps
+    function needsReviewCheck(address) {
+      const problematicPattern = /\b(mz|mzb|mz\.|lt|lote|manzana|psje|pasaje|urb\.?|urbanizaci[oó]n)\b|mz\s*[a-z0-9]/i;
+      return problematicPattern.test(address);
+    }
+
+    // Motor de limpieza de dirección para Google My Maps
+    function cleanAddressForMap(rawAddress, distrito, ciudad) {
+      let addr = (rawAddress || '').trim();
+
+      // 1. Eliminar contenido entre paréntesis
+      addr = addr.replace(/\([^)]*\)/g, ' ');
+
+      // 2. Eliminar referencias comunes de entrega/horarios/ubicación
+      const noisePatterns = [
+        /llamar antes de llegar.*$/i,
+        /entregar de\s+.*$/i,
+        /escaleras?\s+.*$/i,
+        /rimacescaleras.*$/i,
+        /ultimo paradero.*$/i,
+        /último paradero.*$/i,
+        /a media cuadra.*$/i,
+        /altura\s+(cdra|cuadra).*$/i,
+        /alt\.?\s+(cdra|cuadra).*$/i,
+        /terminando\s+prolongaci[oó]n.*$/i,
+        /frente a\s+(la\s+)?estaci[oó]n\s+[^,.-]+/i,
+        /1er\s+piso|2do\s+piso|primer\s+piso|segundo\s+piso/gi,
+        /#\s*/g,
+        /\s*-\s*$/g
+      ];
+      noisePatterns.forEach((regex) => {
+        addr = addr.replace(regex, ' ');
+      });
+
+      // Normalizar espacios y comas duplicadas
+      addr = addr.replace(/\s+/g, ' ').replace(/,\s*,/g, ',').replace(/^[\s,.-]+|[\s,.-]+$/g, '').trim();
+
+      // Construir sufijo de ubicación estándar en Perú
+      const cleanDistrito = distrito ? toTitleCase(distrito) : '';
+      const cleanCiudad = ciudad ? toTitleCase(ciudad) : 'Lima';
+
+      const lower = addr.toLowerCase();
+      const partsToAdd = [];
+      if (cleanDistrito && !lower.includes(cleanDistrito.toLowerCase().replace('í', 'i')) && !lower.includes(cleanDistrito.toLowerCase())) {
+        partsToAdd.push(cleanDistrito);
+      }
+      if (cleanCiudad && !lower.includes(cleanCiudad.toLowerCase())) {
+        partsToAdd.push(cleanCiudad);
+      }
+      if (!lower.includes('peru') && !lower.includes('perú')) {
+        partsToAdd.push('Perú');
+      }
+
+      if (partsToAdd.length > 0) {
+        addr = addr ? `${addr}, ${partsToAdd.join(', ')}` : partsToAdd.join(', ');
+      }
+
+      return addr;
+    }
+
+    // Simplificar automáticamente una dirección problemática para que My Maps la ubique mejor
+    function simplifyAddress(index) {
+      const rec = records[index];
+      if (!rec) return;
+
+      let simplified = rec.direccionMapa;
+      // Quitar Mz, Lt, Lote, Manzana y códigos pegados
+      simplified = simplified
+        .replace(/\b(mz|mzb|mz\.|manzana)\s*[a-z0-9-]*/gi, ' ')
+        .replace(/\b(lt|lote|lt\.)\s*[a-z0-9-]*/gi, ' ')
+        .replace(/\b(urb\.?|urbanizaci[oó]n)\s+[a-záéíóúñ\s]+(?=,|$)/gi, ' ')
+        .replace(/\b(psje\.?|pasaje)\s+/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/,\s*,/g, ',')
+        .replace(/^\s*,\s*/, '')
+        .trim();
+
+      // Si quedó demasiado corta, usar la zona/distrito
+      if (simplified.replace(/,/g, '').trim().length < 8) {
+        const d = rec.distrito || 'Rímac';
+        const c = rec.ciudad || 'Lima';
+        simplified = `${d}, ${c}, Perú`;
+      }
+
+      rec.direccionMapa = simplified;
+      rec.revisar = needsReviewCheck(simplified);
+      renderTable();
+      showToast(`Dirección #${index + 1} simplificada para Google My Maps.`);
+    }
+
+    // Procesar texto del textarea
+    function processInput() {
+      const raw = document.getElementById('rawInput').value.trim();
+      if (!raw) {
+        showToast('Pega primero alguna lista de direcciones.', 'warn');
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      records = lines.map((line) => {
+        // Separar por tabulación (Excel / Sheets) o múltiples espacios / barra vertical
+        let cols = line.split('\t');
+        if (cols.length < 3) {
+          cols = line.split(/\s*\|\s*|\s{3,}/);
+        }
+
+        const nombre = toTitleCase((cols[0] || '').trim());
+        const telefono = cleanPhone(cols[1] || '');
+        const ciudad = (cols[2] || 'Lima').trim();
+        const distrito = (cols[3] || 'Rímac').trim();
+        const direccionOriginal = cols.slice(4).join(' ').trim() || (cols[cols.length - 1] || '').trim();
+
+        const direccionMapa = cleanAddressForMap(direccionOriginal, distrito, ciudad);
+        const revisar = needsReviewCheck(direccionMapa);
+
+        return {
+          nombre: nombre || 'Sin nombre',
+          telefono,
+          ciudad: toTitleCase(ciudad),
+          distrito: toTitleCase(distrito),
+          direccionMapa,
+          direccionOriginal,
+          revisar
+        };
+      });
+
+      renderTable();
+      showToast(`${records.length} direcciones procesadas correctamente.`);
+    }
+
+    // Actualizar dirección editada en la tabla
+    function updateAddress(index, value) {
+      if (!records[index]) return;
+      records[index].direccionMapa = value.trim();
+      records[index].revisar = needsReviewCheck(records[index].direccionMapa);
+      updateStatsAndBadges(index);
+    }
+
+    // Actualizar solo métricas y badge de la fila sin perder el foco del input
+    function updateStatsAndBadges(index) {
+      const badgeCell = document.getElementById(`status-cell-${index}`);
+      if (badgeCell) {
+        badgeCell.innerHTML = buildStatusHTML(records[index], index);
+      }
+      updateSummaryCards();
+    }
+
+    // Construir HTML del estado (OK o Revisar + botón Simplificar)
+    function buildStatusHTML(rec, index) {
+      if (rec.revisar) {
+        return `
+          <div class="flex flex-col items-center gap-1.5">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+              ⚠ Revisar / Simplificar
+            </span>
+            <button onclick="simplifyAddress(${index})" class="text-[11px] font-semibold text-brand-dark hover:text-brand-darker underline underline-offset-2 transition">
+              Simplificar
+            </button>
+          </div>
+        `;
+      }
+      return `
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          ✓ OK
+        </span>
+      `;
+    }
+
+    // Eliminar una fila
+    function deleteRow(index) {
+      records.splice(index, 1);
+      renderTable();
+      showToast('Fila eliminada.', 'warn');
+    }
+
+    // Actualizar tarjetas de resumen y estado de botones de descarga
+    function updateSummaryCards() {
+      const total = records.length;
+      const review = records.filter(r => r.revisar).length;
+      const ready = total - review;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statReady').textContent = ready;
+      document.getElementById('statReview').textContent = review;
+
+      const disabled = total === 0;
+      document.getElementById('btnCSV').disabled = disabled;
+      document.getElementById('btnXLSX').disabled = disabled;
+    }
+
+    // Renderizar tabla completa
+    function renderTable() {
+      const tbody = document.getElementById('resultsBody');
+      if (records.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-12 px-4 text-center text-slate-400 text-sm">
+              Aún no hay direcciones procesadas. Pega tu lista arriba o pulsa <strong>"Cargar ejemplo (Rímac)"</strong> para probar.
+            </td>
+          </tr>`;
+        updateSummaryCards();
+        return;
+      }
+
+      tbody.innerHTML = records.map((rec, i) => `
+        <tr class="hover:bg-slate-50/80 transition ${rec.revisar ? 'bg-amber-50/30' : ''}">
+          <td class="py-3 px-4 text-center text-xs font-semibold text-slate-400">${i + 1}</td>
+          <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(rec.nombre)}</td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-700">${escapeHtml(rec.telefono || '—')}</td>
+          <td class="py-3 px-4 text-xs font-medium text-slate-700">${escapeHtml(rec.distrito)}</td>
+          <td class="py-2.5 px-4">
+            <input
+              type="text"
+              value="${escapeAttr(rec.direccionMapa)}"
+              oninput="updateAddress(${i}, this.value)"
+              class="w-full rounded-lg border ${rec.revisar ? 'border-amber-300 bg-white' : 'border-slate-200 bg-white'} focus:border-brand-dark focus:ring-2 focus:ring-brand-dark/15 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition"
+            />
+          </td>
+          <td class="py-3 px-4 text-xs text-slate-500 leading-snug">${escapeHtml(rec.direccionOriginal)}</td>
+          <td id="status-cell-${i}" class="py-3 px-4 text-center">
+            ${buildStatusHTML(rec, i)}
+          </td>
+          <td class="py-3 px-3 text-center">
+            <button onclick="deleteRow(${i})" title="Eliminar fila" class="text-slate-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      updateSummaryCards();
+    }
+
+    // Escapar HTML para seguridad
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    // Preparar datos limpios para exportación
+    function getExportRows() {
+      return records.map(r => ({
+        'Nombre': r.nombre,
+        'Teléfono': r.telefono,
+        'Ciudad': r.ciudad,
+        'Distrito': r.distrito,
+        'Dirección (Mapa)': r.direccionMapa,
+        'Dirección Original / Referencia': r.direccionOriginal
+      }));
+    }
+
+    // Exportar a CSV UTF-8 con BOM
+    function exportCSV() {
+      if (records.length === 0) return;
+      const rows = getExportRows();
+      const headers = Object.keys(rows[0]);
+      const csvLines = [
+        headers.join(','),
+        ...rows.map(row =>
+          headers.map(h => `"${String(row[h] || '').replace(/"/g, '""')}"`).join(',')
+        )
+      ];
+      // BOM (\uFEFF) para soporte total de tildes y eñes en Excel/My Maps
+      const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'direcciones_limpias_mymaps.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV descargado listo para Google My Maps.');
+    }
+
+    // Exportar a Excel (.xlsx) usando SheetJS
+    function exportExcel() {
+      if (records.length === 0) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('No se pudo cargar la librería de Excel. Usa CSV.', 'warn');
+        return;
+      }
+      const rows = getExportRows();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      // Ajustar ancho de columnas
+      ws['!cols'] = [
+        { wch: 28 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 42 }, { wch: 48 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Rutas MyMaps');
+      XLSX.writeFile(wb, 'direcciones_limpias_mymaps.xlsx');
+      showToast('Excel (.xlsx) descargado listo para Google My Maps.');
+    }
+  </script>
+</body>
+</html>
