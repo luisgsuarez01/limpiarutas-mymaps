@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LimpiaRutas MyMaps</title>
+  <title>LimpiaRutas Entregas</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS para leer y exportar Excel (.xlsx) -->
@@ -492,7 +492,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
               .replace(/\b(urb\.?|mz\.?|mzb|lt\.?|lote|manzana)\s*[a-z0-9\-]*/gi, '')
               .replace(/\b\d+[a-z\-]*\b/gi, '')
               .replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
-            await new Promise(res => setTimeout(res, 350));
+            await new Promise(res => setTimeout(res, 1100));
             result = await buscarEnNominatim(sinExtras);
             if (result) r.esAproximado = true;
           }
@@ -502,7 +502,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
             const textoBusq = (r.direccionMapa + ' ' + r.direccionOriginal).toLowerCase();
             const zonaEncontrada = zonas.find(z => textoBusq.includes(z));
             if (zonaEncontrada) {
-              await new Promise(res => setTimeout(res, 350));
+              await new Promise(res => setTimeout(res, 1100));
               result = await buscarEnNominatim(`${zonaEncontrada}, ${capitalizarTexto(r.distrito)}, ${capitalizarTexto(r.ciudad)}, Perú`);
               if (result) r.esAproximado = true;
             }
@@ -524,7 +524,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           aproximados.push(`${i + 1}. ${r.nombre}`);
         }
         dibujarMarcadores();
-        await new Promise(res => setTimeout(res, 400));
+        await new Promise(res => setTimeout(res, 1100));
       }
 
       estado.textContent = `Listo: toca cualquier pin en el mapa para navegar hacia ese punto o marcarlo como entregado.`;
