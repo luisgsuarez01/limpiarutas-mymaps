@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LimpiaRutas Entregas</title>
+  <title>LimpiaRutas Entregas (Exacto GPS)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS para leer y exportar Excel (.xlsx) -->
@@ -13,7 +13,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    #map { height: 500px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    #map { height: 520px; width: 100%; border-radius: 0.75rem; z-index: 1; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
@@ -22,48 +22,36 @@
     <header class="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          LimpiaRutas <span class="text-blue-600">Entregas</span>
+          LimpiaRutas <span class="text-blue-600">GPS Exacto</span>
         </h1>
         <p class="text-sm text-slate-600 mt-1">
-          Sube tu Excel o pega las direcciones: toca cualquier pin en el mapa para navegar hacia él y márcalo como entregado.
+          Sube tu Excel con columnas de <strong>Latitud</strong> y <strong>Longitud</strong>: carga instantáneo, 100% exacto y sin depender de buscadores.
         </p>
       </div>
-      <button onclick="cargarEjemplo()" class="self-start sm:self-auto px-3 py-2 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-sm">
-        Cargar ejemplo (Rímac)
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="descargarPlantilla()" class="px-3 py-2 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-sm">
+          📄 Descargar plantilla
+        </button>
+        <button onclick="cargarEjemplo()" class="px-3 py-2 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-sm">
+          Cargar ejemplo
+        </button>
+      </div>
     </header>
 
-    <!-- Entrada de datos -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5 space-y-3">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+    <!-- Subida de Excel/CSV -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 class="text-sm font-bold text-slate-800">Opción A: Subir Excel (.xlsx) o CSV</h2>
-          <p class="text-xs text-slate-500">Carga tu archivo y los puntos reales aparecerán en el mapa listos para picar.</p>
+          <h2 class="text-base font-bold text-slate-800">Subir Excel (.xlsx) o CSV con Coordenadas</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Columnas reconocidas: <code>Nombre</code>, <code>Teléfono</code>, <code>Dirección</code>, <code>Referencia</code>, <code>Latitud</code> (o <code>Lat</code>) y <code>Longitud</code> (o <code>Lon</code>/<code>Lng</code>).
+            También acepta una sola columna <code>Coordenadas</code> (ej: <code>-12.0254, -77.0321</code>).
+          </p>
         </div>
-        <label class="cursor-pointer px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2 self-start sm:self-auto">
+        <label class="cursor-pointer px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0">
           <span>📂 Subir Excel / CSV</span>
           <input type="file" id="inputArchivo" accept=".xlsx,.xls,.csv" class="hidden" onchange="cargarArchivoExcel(event)" />
         </label>
-      </div>
-
-      <div>
-        <label for="inputTexto" class="block text-sm font-bold text-slate-800 mb-1">
-          Opción B: Pegar direcciones escritas (WhatsApp / Excel)
-        </label>
-        <textarea
-          id="inputTexto"
-          rows="4"
-          placeholder="Pega aquí tu lista de direcciones..."
-          class="w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        ></textarea>
-        <div class="mt-2.5 flex flex-wrap gap-2">
-          <button onclick="procesarDatos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            Procesar y Mostrar en Mapa
-          </button>
-          <button onclick="limpiarTodo()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition">
-            Limpiar todo
-          </button>
-        </div>
       </div>
     </section>
 
@@ -73,6 +61,7 @@
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <span class="font-semibold text-slate-700">Total:</span>
           <span id="contadorTotal" class="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-full font-bold">0</span>
+          <span id="contadorConCoords" class="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 rounded-full font-bold">0 en mapa</span>
           <span id="contadorEntregados" class="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-bold">0 entregados</span>
           <span id="contadorPendientes" class="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full font-bold">0 pendientes</span>
         </div>
@@ -82,10 +71,10 @@
             📍 Ordenar por cercanía (mi GPS)
           </button>
           <button onclick="exportarExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            Descargar Excel
+            Descargar Excel actualizado
           </button>
-          <button onclick="exportarCSV()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            Descargar CSV
+          <button onclick="limpiarTodo()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition">
+            Limpiar
           </button>
         </div>
       </div>
@@ -95,18 +84,17 @@
     <section id="seccionMapa" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Mapa de puntos (buscador Photon + ArcGIS)</h2>
-          <p id="estadoGeocoding" class="text-xs text-slate-500">Ubicando direcciones...</p>
+          <h2 class="text-base font-bold text-slate-900">Todos tus puntos exactos (toca cualquier pin para ir)</h2>
           <p class="text-[11px] text-slate-600 mt-0.5">
-            🔵 Pendiente (ubicado) &nbsp;|&nbsp; 🟢 Entregado &nbsp;|&nbsp; 🔴 Tu GPS
+            🔵 Pendiente &nbsp;|&nbsp; 🟢 Entregado &nbsp;|&nbsp; 🔴 Tu GPS actual
           </p>
         </div>
-        <button onclick="mostrarEnMapaIntegrado()" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
-          🔄 Recargar pines
+        <button onclick="ajustarVistaMapa()" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
+          🎯 Centrar todos los pines
         </button>
       </div>
       <div id="map"></div>
-      <div id="resumenNoUbicados" class="hidden mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3"></div>
+      <div id="avisoSinCoords" class="hidden mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3"></div>
     </section>
 
     <!-- Lista / Tabla de paradas -->
@@ -118,7 +106,9 @@
               <th class="px-3 py-3">#</th>
               <th class="px-3 py-3">Cliente</th>
               <th class="px-3 py-3">Distancia</th>
-              <th class="px-3 py-3">Dirección (editable)</th>
+              <th class="px-3 py-3">Dirección / Ref.</th>
+              <th class="px-3 py-3">Latitud</th>
+              <th class="px-3 py-3">Longitud</th>
               <th class="px-3 py-3">Estado</th>
               <th class="px-3 py-3">Navegar / Contacto</th>
             </tr>
@@ -134,21 +124,6 @@
     let mapInstance = null;
     let markersLayer = null;
     let userLocation = null;
-    let userMarker = null;
-
-    const EJEMPLO = `Kiara celeste Chávez Arévalo\t51.907.333.719\tLIMA\tRÍMAC\tAquilino san jara mzblote3 flor de amancaes rimacescaleras negra de caracol
-NANCY\t948 220 219\tLIMA\tRÍMAC\tcalle 5 847
-Elizabeth Guibovich\t951.588.614\tLIMA\tRÍMAC\tAv. El Sol 759 Rimac
-ZOILA GREGORIA GARCIA RAMOS\t950.768.182\tLIMA\tRÍMAC\tAvenida el sol 779 ciudad y campo RIMAC - A media cuadra del tambo
-Tomas Vargas\t51.935.244.657\tLIMA\tRÍMAC\tFrente a la estación CaquetáAv Caquetá
-María Elena Gamarra López\t51.951.871.502\tLIMA\tRÍMAC\tYzaguirre # 226 1er piso Urb La Huerta (Cuadra 2 Av. Aylcazar y antes de la Alameda de los Descalzos )Terminando prolongación Tacna a la Izquierda
-Marleny Vargas Concha\t51.987.287.457\tLIMA\tRÍMAC\tMariscal Gamarra 198- RimacAltura cuadra 2 Ramón Espinoza
-LUIS MACEDA\t903.028.516\tLIMA\tRÍMAC\tEL CORREGIDOR 336 URB EL MANZANO-
-Susy pilar tacora oyola\t51.979.052.445\tLIMA\tRÍMAC\tCalle 9 MZ P2 LT25-AÚltimo paradero del 22
-Monica\t51.938.749.489\tLIMA\tRÍMAC\tPsje. San José Mz L Lt 10, HuascaránLlamar antes de llegar
-Lupe Vargas\t51.991.405.905\tLIMA\tRÍMAC\tJr. Gral. Pezet 212ENTREGAR DE 7 AM A 2 PM O DE 6 A 8 PM
-Maribel lizarraga\t913.910.138\tLIMA\tRÍMAC\tAv. Morro de Arica 130, Rímac 15094Av. Morro de Arica 130, Rímac 15094
-Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt cdra 2 alcazar`;
 
     const mkIcon = (color) => L.icon({
       iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${color}.png`,
@@ -162,47 +137,58 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
     const iconoVerde = mkIcon('green');
     const iconoRojo = mkIcon('red');
 
-    function cargarEjemplo() {
-      document.getElementById('inputTexto').value = EJEMPLO;
-      procesarDatos();
-    }
-
-    function limpiarTodo() {
-      document.getElementById('inputTexto').value = '';
-      document.getElementById('inputArchivo').value = '';
-      registros = [];
-      document.getElementById('panelAcciones').classList.add('hidden');
-      document.getElementById('seccionTabla').classList.add('hidden');
-      document.getElementById('seccionMapa').classList.add('hidden');
-    }
-
     function limpiarTelefono(tel) {
       return String(tel || '').replace(/[^\d]/g, '');
     }
 
-    function capitalizarTexto(txt) {
-      return String(txt || '')
-        .toLowerCase()
-        .replace(/(^|\s)([a-záéíóúüñ])/g, (_, sep, letra) => sep + letra.toUpperCase())
-        .trim();
+    function parseCoord(val) {
+      if (val === null || val === undefined || val === '') return null;
+      const num = parseFloat(String(val).trim().replace(',', '.'));
+      return Number.isFinite(num) ? num : null;
     }
 
-    function limpiarDireccionParaMapa(dir, distrito, ciudad) {
-      let d = String(dir || '').trim();
-      const mitad = Math.floor(d.length / 2);
-      if (d.length > 20 && d.slice(0, 12).toLowerCase() === d.slice(mitad, mitad + 12).toLowerCase()) {
-        d = d.slice(0, mitad).trim();
-      }
-      d = d.replace(/\(.*?\)/g, ' ');
-      d = d.replace(/(llamar antes.*|entregar de.*|terminando.*|altura.*|alt\s+cdra.*|a media cuadra.*|último paradero.*|ultimo paradero.*|escaleras.*|1er piso.*|frente a.*)/gi, ' ');
-      d = d.replace(/\b(r[ií]mac)\b/gi, ' ');
-      d = d.replace(/\b15094\b/g, ' ');
-      d = d.replace(/\s*-\s*/g, ' ').replace(/#/g, ' ');
-      d = d.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+    function descargarPlantilla() {
+      const ejemplo = [
+        {
+          'Nombre': 'Ejemplo Cliente 1',
+          'Teléfono': '951588614',
+          'Dirección': 'Av. El Sol 759, Rímac',
+          'Referencia': 'Portón verde',
+          'Latitud': -12.02561,
+          'Longitud': -77.02893
+        },
+        {
+          'Nombre': 'Ejemplo Cliente 2',
+          'Teléfono': '903028516',
+          'Dirección': 'Av. Alcázar 200, Rímac',
+          'Referencia': 'Frente al parque',
+          'Latitud': -12.03142,
+          'Longitud': -77.03115
+        }
+      ];
+      const ws = XLSX.utils.json_to_sheet(ejemplo);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Plantilla');
+      XLSX.writeFile(wb, 'plantilla_entregas_lat_lon.xlsx');
+    }
 
-      const dist = capitalizarTexto(distrito || 'Rímac');
-      const ciud = capitalizarTexto(ciudad || 'Lima');
-      return `${d}, ${dist}, ${ciud}, Perú`;
+    function cargarEjemplo() {
+      registros = [
+        { nombre: 'Elizabeth Guibovich', telefono: '951588614', direccion: 'Av. El Sol 759, Rímac', referencia: 'Ciudad y Campo', lat: -12.02561, lon: -77.02893, entregado: false, distanciaKm: null },
+        { nombre: 'Zoila Garcia Ramos', telefono: '950768182', direccion: 'Av. El Sol 779, Rímac', referencia: 'Media cuadra del Tambo', lat: -12.02542, lon: -77.02875, entregado: false, distanciaKm: null },
+        { nombre: 'Tomas Vargas', telefono: '51935244657', direccion: 'Estación Caquetá', referencia: 'Av. Caquetá', lat: -12.03895, lon: -77.04305, entregado: false, distanciaKm: null },
+        { nombre: 'Maribel Lizarraga', telefono: '913910138', direccion: 'Av. Morro de Arica 130, Rímac', referencia: '', lat: -12.03320, lon: -77.04190, entregado: false, distanciaKm: null }
+      ];
+      abrirVista();
+    }
+
+    function limpiarTodo() {
+      document.getElementById('inputArchivo').value = '';
+      registros = [];
+      userLocation = null;
+      document.getElementById('panelAcciones').classList.add('hidden');
+      document.getElementById('seccionTabla').classList.add('hidden');
+      document.getElementById('seccionMapa').classList.add('hidden');
     }
 
     function cargarArchivoExcel(event) {
@@ -221,112 +207,94 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
             const keys = Object.keys(row);
             const findVal = (patterns) => {
               for (const k of keys) {
-                if (patterns.some(p => k.toLowerCase().includes(p))) return String(row[k] || '').trim();
+                const kl = k.toLowerCase().trim();
+                if (patterns.some(p => kl === p || kl.includes(p))) return row[k];
               }
               return '';
             };
-            const nombre = findVal(['nombre', 'cliente', 'name']) || 'Cliente';
-            const telefono = limpiarTelefono(findVal(['tel', 'cel', 'phone', 'whatsapp', 'número']));
-            const ciudad = (findVal(['ciudad', 'city']) || 'LIMA').toUpperCase();
-            const distrito = (findVal(['distrito', 'district', 'zona']) || 'RÍMAC').toUpperCase();
-            const dirMapaRaw = findVal(['dirección (mapa)', 'direccion (mapa)', 'mapa', 'dirección', 'direccion', 'address']);
-            const dirOrig = findVal(['original', 'referencia', 'ref', 'nota']) || dirMapaRaw;
-            const direccionMapa = dirMapaRaw
-              ? (dirMapaRaw.toLowerCase().includes('perú') || dirMapaRaw.toLowerCase().includes('peru')
-                  ? dirMapaRaw
-                  : limpiarDireccionParaMapa(dirMapaRaw, distrito, ciudad))
-              : `${capitalizarTexto(distrito)}, ${capitalizarTexto(ciudad)}, Perú`;
 
-            return {
-              nombre: capitalizarTexto(nombre),
-              telefono,
-              ciudad,
-              distrito,
-              direccionMapa,
-              direccionOriginal: dirOrig,
-              entregado: false,
-              lat: null,
-              lon: null,
-              distanciaKm: null
-            };
+            const nombre = String(findVal(['nombre', 'cliente', 'name']) || 'Cliente').trim();
+            const telefono = limpiarTelefono(findVal(['tel', 'cel', 'phone', 'whatsapp', 'número', 'numero']));
+            const direccion = String(findVal(['dirección', 'direccion', 'address']) || '').trim();
+            const referencia = String(findVal(['referencia', 'ref', 'nota', 'original']) || '').trim();
+
+            let lat = parseCoord(findVal(['latitud', 'latitude', 'lat']));
+            let lon = parseCoord(findVal(['longitud', 'longitude', 'lon', 'lng']));
+
+            // Si viene una sola columna "Coordenadas" con formato "-12.025, -77.032"
+            if (lat === null || lon === null) {
+              const coordsStr = String(findVal(['coordenada', 'coords', 'gps', 'ubicación', 'ubicacion']) || '');
+              const parts = coordsStr.split(/[,\s;]+/).map(parseCoord).filter(v => v !== null);
+              if (parts.length >= 2) {
+                lat = parts[0];
+                lon = parts[1];
+              }
+            }
+
+            const estadoRaw = String(findVal(['estado', 'status']) || '').toLowerCase();
+            const entregado = estadoRaw.includes('entregado') || estadoRaw === 'si' || estadoRaw === 'ok';
+
+            return { nombre, telefono, direccion, referencia, lat, lon, entregado, distanciaKm: null };
           });
 
-          abrirVistaCompleta();
+          abrirVista();
         } catch (err) {
-          alert('No se pudo leer el archivo. Verifica que sea .xlsx o .csv.');
+          alert('No se pudo leer el archivo. Verifica que sea un .xlsx, .xls o .csv válido.');
         }
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function procesarDatos() {
-      const raw = document.getElementById('inputTexto').value.trim();
-      if (!raw) return alert('Pega primero tu lista de direcciones o sube un Excel.');
-      const lineas = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
-      registros = [];
-
-      lineas.forEach(linea => {
-        let partes = linea.split('\t').map(p => p.trim()).filter(Boolean);
-        let nombre = '', telefono = '', ciudad = 'LIMA', distrito = 'RÍMAC', dirOrig = '';
-        if (partes.length >= 5) {
-          nombre = partes[0];
-          telefono = limpiarTelefono(partes[1]);
-          ciudad = partes[2].toUpperCase();
-          distrito = partes[3].toUpperCase();
-          dirOrig = partes.slice(4).join(' ');
-        } else {
-          const matchTel = linea.match(/(\+?\d[\d\s.\-]{7,}\d)/);
-          if (matchTel) {
-            telefono = limpiarTelefono(matchTel[0]);
-            const splitTel = linea.split(matchTel[0]);
-            nombre = splitTel[0].trim() || 'Cliente';
-            dirOrig = (splitTel[1] || '').replace(/^(lima|rímac|rimac|\s)+/i, '').trim() || linea;
-          } else {
-            nombre = 'Cliente';
-            dirOrig = linea;
-          }
-        }
-        registros.push({
-          nombre: capitalizarTexto(nombre),
-          telefono,
-          ciudad,
-          distrito,
-          direccionMapa: limpiarDireccionParaMapa(dirOrig, distrito, ciudad),
-          direccionOriginal: dirOrig,
-          entregado: false,
-          lat: null,
-          lon: null,
-          distanciaKm: null
-        });
-      });
-
-      abrirVistaCompleta();
-    }
-
-    function abrirVistaCompleta() {
+    function abrirVista() {
       document.getElementById('panelAcciones').classList.remove('hidden');
+      document.getElementById('seccionMapa').classList.remove('hidden');
       document.getElementById('seccionTabla').classList.remove('hidden');
+
+      if (!mapInstance) {
+        mapInstance = L.map('map').setView([-12.04, -77.03], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+        markersLayer = L.layerGroup().addTo(mapInstance);
+      } else {
+        setTimeout(() => mapInstance.invalidateSize(), 100);
+      }
+
       renderTabla();
-      mostrarEnMapaIntegrado();
+      dibujarMarcadores(true);
     }
 
     function actualizarContadores() {
       const entregados = registros.filter(r => r.entregado).length;
+      const conCoords = registros.filter(r => r.lat !== null && r.lon !== null).length;
       document.getElementById('contadorTotal').textContent = registros.length;
+      document.getElementById('contadorConCoords').textContent = `${conCoords} en mapa`;
       document.getElementById('contadorEntregados').textContent = `${entregados} entregados`;
       document.getElementById('contadorPendientes').textContent = `${registros.length - entregados} pendientes`;
+
+      const sinCoords = registros.filter(r => r.lat === null || r.lon === null);
+      const aviso = document.getElementById('avisoSinCoords');
+      if (sinCoords.length > 0) {
+        aviso.classList.remove('hidden');
+        aviso.innerHTML = `<strong>Faltan coordenadas en ${sinCoords.length} fila(s):</strong> ${sinCoords.map(r => r.nombre).join(', ')}. Puedes escribir o pegar su Latitud y Longitud en la tabla de abajo y aparecerán en el mapa al instante.`;
+      } else {
+        aviso.classList.add('hidden');
+      }
     }
 
     function toggleEntregado(idx) {
       registros[idx].entregado = !registros[idx].entregado;
       renderTabla();
-      dibujarMarcadores();
+      dibujarMarcadores(false);
     }
 
-    function actualizarDireccion(idx, val) {
-      registros[idx].direccionMapa = val.trim();
-      registros[idx].lat = null;
-      registros[idx].lon = null;
+    function actualizarCoord(idx, campo, valor) {
+      registros[idx][campo] = parseCoord(valor);
+      if (userLocation && registros[idx].lat !== null && registros[idx].lon !== null) {
+        registros[idx].distanciaKm = calcularDistanciaKm(userLocation[0], userLocation[1], registros[idx].lat, registros[idx].lon);
+      }
+      renderTabla();
+      dibujarMarcadores(true);
     }
 
     function renderTabla() {
@@ -336,7 +304,10 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       registros.forEach((r, idx) => {
         const tr = document.createElement('tr');
         tr.className = r.entregado ? 'bg-emerald-50/70' : (idx % 2 === 0 ? 'bg-white' : 'bg-slate-50');
-        const urlNav = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.direccionMapa)}&travelmode=driving`;
+        const tieneCoords = r.lat !== null && r.lon !== null;
+        const urlNav = tieneCoords
+          ? `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lon}&travelmode=driving`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.direccion || r.nombre)}`;
         const telLimpio = r.telefono.length === 9 ? '51' + r.telefono : r.telefono;
 
         tr.innerHTML = `
@@ -348,9 +319,17 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           <td class="px-3 py-2.5 whitespace-nowrap text-xs font-semibold text-indigo-700">
             ${r.distanciaKm !== null ? `${r.distanciaKm.toFixed(2)} km` : '—'}
           </td>
-          <td class="px-3 py-2.5 min-w-[230px]">
-            <input type="text" value="${r.direccionMapa.replace(/"/g, '&quot;')}" onchange="actualizarDireccion(${idx}, this.value)"
-              class="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
+          <td class="px-3 py-2.5 min-w-[190px] text-xs text-slate-700">
+            <div>${r.direccion || '—'}</div>
+            ${r.referencia ? `<div class="text-slate-400">${r.referencia}</div>` : ''}
+          </td>
+          <td class="px-2 py-2.5">
+            <input type="text" value="${r.lat ?? ''}" placeholder="-12.025" onchange="actualizarCoord(${idx}, 'lat', this.value)"
+              class="w-24 px-1.5 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
+          </td>
+          <td class="px-2 py-2.5">
+            <input type="text" value="${r.lon ?? ''}" placeholder="-77.028" onchange="actualizarCoord(${idx}, 'lon', this.value)"
+              class="w-24 px-1.5 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
           </td>
           <td class="px-3 py-2.5 whitespace-nowrap">
             <button onclick="toggleEntregado(${idx})" class="px-2.5 py-1 text-xs font-semibold rounded-full transition ${
@@ -393,21 +372,25 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           return (a.distanciaKm ?? 9999) - (b.distanciaKm ?? 9999);
         });
         renderTabla();
-        dibujarMarcadores();
-        if (mapInstance) mapInstance.setView(userLocation, 14);
+        dibujarMarcadores(true);
       }, () => {
         alert('No se pudo obtener tu ubicación. Activa el GPS y permite el acceso en el navegador.');
       });
     }
 
-    function dibujarMarcadores() {
+    function ajustarVistaMapa() {
+      dibujarMarcadores(true);
+    }
+
+    function dibujarMarcadores(fitBounds) {
       if (!mapInstance || !markersLayer) return;
       markersLayer.clearLayers();
       const bounds = [];
 
       if (userLocation) {
-        userMarker = L.marker(userLocation, { icon: iconoRojo }).addTo(markersLayer);
-        userMarker.bindPopup('<strong>📍 Tu ubicación actual</strong>');
+        L.marker(userLocation, { icon: iconoRojo })
+          .addTo(markersLayer)
+          .bindPopup('<strong>📍 Tu ubicación actual</strong>');
         bounds.push(userLocation);
       }
 
@@ -415,7 +398,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         if (r.lat === null || r.lon === null) return;
         bounds.push([r.lat, r.lon]);
         const icon = r.entregado ? iconoVerde : iconoAzul;
-        const urlNav = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.direccionMapa)}&travelmode=driving`;
+        const urlNav = `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lon}&travelmode=driving`;
         const telLimpio = r.telefono.length === 9 ? '51' + r.telefono : r.telefono;
 
         const marker = L.marker([r.lat, r.lon], { icon }).addTo(markersLayer);
@@ -423,7 +406,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           <div style="font-size:13px; line-height:1.4; min-width:190px;">
             <strong>${idx + 1}. ${r.nombre}</strong>
             ${r.distanciaKm !== null ? `<br/><span style="color:#4338ca; font-weight:600; font-size:11px;">A ${r.distanciaKm.toFixed(2)} km de ti</span>` : ''}
-            <br/><span style="color:#475569; font-size:12px;">${r.direccionOriginal}</span>
+            <br/><span style="color:#475569; font-size:12px;">${r.direccion || ''} ${r.referencia ? '(' + r.referencia + ')' : ''}</span>
             <div style="margin-top:8px; display:flex; flex-direction:column; gap:5px;">
               <a href="${urlNav}" target="_blank" style="background:#2563eb; color:#fff; text-align:center; padding:6px 8px; border-radius:6px; font-weight:600; text-decoration:none;">
                 🧭 Ir ahora (Google Maps)
@@ -439,89 +422,8 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         `);
       });
 
-      if (bounds.length > 0 && !userLocation) {
-        mapInstance.fitBounds(bounds, { padding: [30, 30] });
-      }
-    }
-
-    // Buscador 1: ArcGIS World Geocoder (muy bueno en Perú y sin límite estricto)
-    async function buscarEnArcGIS(query) {
-      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(query)}&countryCode=PER&maxLocations=1`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data && data.candidates && data.candidates.length > 0) {
-        const c = data.candidates[0];
-        if (c.score >= 70 && c.location) {
-          return { lat: c.location.y, lon: c.location.x };
-        }
-      }
-      return null;
-    }
-
-    // Buscador 2: Photon (Komoot) con foco en Lima
-    async function buscarEnPhoton(query) {
-      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1&lat=-12.03&lon=-77.03`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data && data.features && data.features.length > 0) {
-        const coords = data.features[0].geometry.coordinates;
-        return { lat: coords[1], lon: coords[0] };
-      }
-      return null;
-    }
-
-    async function mostrarEnMapaIntegrado() {
-      if (registros.length === 0) return;
-      document.getElementById('seccionMapa').classList.remove('hidden');
-      const estado = document.getElementById('estadoGeocoding');
-      const noUbicadosEl = document.getElementById('resumenNoUbicados');
-      noUbicadosEl.classList.add('hidden');
-
-      if (!mapInstance) {
-        mapInstance = L.map('map').setView([-12.03, -77.03], 13);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(mapInstance);
-        markersLayer = L.layerGroup().addTo(mapInstance);
-      } else {
-        setTimeout(() => mapInstance.invalidateSize(), 100);
-      }
-
-      const noUbicados = [];
-      let ubicados = 0;
-
-      for (let i = 0; i < registros.length; i++) {
-        const r = registros[i];
-        estado.textContent = `Ubicando ${i + 1} de ${registros.length}: ${r.nombre}...`;
-        r.lat = null;
-        r.lon = null;
-
-        try {
-          let result = await buscarEnArcGIS(r.direccionMapa);
-          if (!result) {
-            result = await buscarEnPhoton(r.direccionMapa);
-          }
-
-          if (result) {
-            r.lat = result.lat;
-            r.lon = result.lon;
-            ubicados++;
-          } else {
-            noUbicados.push(`${i + 1}. ${r.nombre}`);
-          }
-        } catch (err) {
-          noUbicados.push(`${i + 1}. ${r.nombre}`);
-        }
-        dibujarMarcadores();
-        await new Promise(res => setTimeout(res, 250));
-      }
-
-      estado.textContent = `Listo: ${ubicados} de ${registros.length} puntos ubicados con dirección real.`;
-      if (noUbicados.length > 0) {
-        noUbicadosEl.classList.remove('hidden');
-        noUbicadosEl.innerHTML = `<strong>No se ubicaron automáticamente (${noUbicados.length}):</strong> ${noUbicados.join(', ')}. No se inventó ningún pin falso; usa el botón <strong>"Ir (Maps)"</strong> de su fila en la tabla para abrirlos directo en Google Maps.`;
+      if (fitBounds && bounds.length > 0) {
+        mapInstance.fitBounds(bounds, { padding: [35, 35] });
       }
     }
 
@@ -529,31 +431,16 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       const rows = registros.map(r => ({
         'Nombre': r.nombre,
         'Teléfono': r.telefono,
-        'Ciudad': r.ciudad,
-        'Distrito': r.distrito,
-        'Dirección (Mapa)': r.direccionMapa,
-        'Dirección Original / Referencia': r.direccionOriginal,
+        'Dirección': r.direccion,
+        'Referencia': r.referencia,
+        'Latitud': r.lat ?? '',
+        'Longitud': r.lon ?? '',
         'Estado': r.entregado ? 'Entregado' : 'Pendiente'
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Direcciones');
-      XLSX.writeFile(wb, 'direcciones_entregas.xlsx');
-    }
-
-    function exportarCSV() {
-      const headers = ['Nombre', 'Teléfono', 'Ciudad', 'Distrito', 'Dirección (Mapa)', 'Dirección Original / Referencia', 'Estado'];
-      const csvRows = [headers.join(',')];
-      registros.forEach(r => {
-        const vals = [r.nombre, r.telefono, r.ciudad, r.distrito, r.direccionMapa, r.direccionOriginal, r.entregado ? 'Entregado' : 'Pendiente']
-          .map(v => `"${String(v || '').replace(/"/g, '""')}"`);
-        csvRows.push(vals.join(','));
-      });
-      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'direcciones_entregas.csv';
-      link.click();
+      XLSX.utils.book_append_sheet(wb, ws, 'Entregas');
+      XLSX.writeFile(wb, 'entregas_gps_exacto.xlsx');
     }
   </script>
 </body>
