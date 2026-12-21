@@ -162,35 +162,33 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       return (tel || '').replace(/[^\d]/g, '');
     }
 
+    // Capitalización correcta respetando tildes y ñ
     function capitalizarTexto(txt) {
       return (txt || '')
         .toLowerCase()
-        .replace(/\b\w/g, l => l.toUpperCase())
+        .replace(/(^|\s)([a-záéíóúüñ])/g, (_, sep, letra) => sep + letra.toUpperCase())
         .trim();
     }
 
+    // Limpieza sin repetir "Rímac" ni duplicar direcciones
     function limpiarDireccionParaMapa(dir, distrito, ciudad) {
       let d = (dir || '').trim();
-      // Eliminar notas frecuentes que confunden a My Maps
+      const mitad = Math.floor(d.length / 2);
+      if (d.length > 20 && d.slice(0, 12).toLowerCase() === d.slice(mitad, mitad + 12).toLowerCase()) {
+        d = d.slice(0, mitad).trim();
+      }
       d = d.replace(/\(.*?\)/g, ' ');
       d = d.replace(/(llamar antes.*|entregar de.*|terminando.*|altura.*|alt\s+cdra.*|a media cuadra.*|último paradero.*|ultimo paradero.*|escaleras.*|1er piso.*|frente a.*)/gi, ' ');
+      d = d.replace(/\b(r[ií]mac)\b/gi, ' ');
+      d = d.replace(/\b15094\b/g, ' ');
       d = d.replace(/\s*-\s*/g, ' ');
       d = d.replace(/#/g, ' ');
-      d = d.replace(/\s+/g, ' ').trim();
+      d = d.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
 
       const dist = capitalizarTexto(distrito || 'Rímac');
       const ciud = capitalizarTexto(ciudad || 'Lima');
 
-      if (!d.toLowerCase().includes(dist.toLowerCase())) {
-        d += `, ${dist}`;
-      }
-      if (!d.toLowerCase().includes(ciud.toLowerCase())) {
-        d += `, ${ciud}`;
-      }
-      if (!d.toLowerCase().includes('perú') && !d.toLowerCase().includes('peru')) {
-        d += ', Perú';
-      }
-      return d.replace(/\s+/g, ' ').replace(/,\s*,/g, ',').trim();
+      return `${d}, ${dist}, ${ciud}, Perú`;
     }
 
     function necesitaRevision(dirOriginal, dirLimpia) {
@@ -202,7 +200,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
     function simplificarDireccion(idx) {
       const r = registros[idx];
       let d = r.direccionMapa;
-      // Quitar Mz/Lt/Urb y dejar lo principal + distrito
       d = d.replace(/\b(mz\.?|mzb|manzana|lt\.?|lote|psje\.?|pasaje|urb\.?)\s*[a-z0-9\-]*/gi, ' ');
       d = d.replace(/\s+/g, ' ').replace(/,\s*,/g, ',').trim();
       if (!d.includes(',')) {
@@ -235,7 +232,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           distrito = partes[3].toUpperCase();
           dirOrig = partes.slice(4).join(' ');
         } else {
-          // Intentar detectar teléfono si no viene con tabulaciones
           const matchTel = linea.match(/(\+?\d[\d\s.\-]{7,}\d)/);
           if (matchTel) {
             telefono = limpiarTelefono(matchTel[0]);
@@ -335,7 +331,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       cont.innerHTML = '';
       if (registros.length === 0) return;
 
-      const tamanoTramo = 9; // Máximo seguro de paradas por enlace de Google Maps
+      const tamanoTramo = 9;
       let tramoNum = 1;
 
       for (let i = 0; i < registros.length; i += tamanoTramo) {
@@ -404,6 +400,13 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       document.getElementById('seccionMapa').classList.add('hidden');
     }
 
+    async function buscarEnNominatim(query) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pe&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return (data && data.length > 0) ? data[0] : null;
+    }
+
     async function mostrarEnMapaIntegrado() {
       if (registros.length === 0) return;
 
@@ -412,7 +415,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       const noUbicadosEl = document.getElementById('resumenNoUbicados');
       secMapa.classList.remove('hidden');
       noUbicadosEl.classList.add('hidden');
-      estado.textContent = `Ubicando ${registros.length} direcciones en el mapa (puede tardar unos segundos)...`;
+      estado.textContent = `Ubicando ${registros.length} direcciones en el mapa...`;
 
       if (!mapInstance) {
         mapInstance = L.map('map').setView([-12.03, -77.03], 13);
@@ -432,13 +435,22 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         const r = registros[i];
         estado.textContent = `Ubicando ${i + 1} de ${registros.length}: ${r.nombre}...`;
         try {
-          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(r.direccionMapa)}`;
-          const res = await fetch(url);
-          const data = await res.json();
+          let result = await buscarEnNominatim(r.direccionMapa);
 
-          if (data && data.length > 0) {
-            const lat = parseFloat(data[0].lat);
-            const lon = parseFloat(data[0].lon);
+          if (!result) {
+            let sinExtras = r.direccionMapa
+              .replace(/\b(gral\.?|general)\b/gi, 'General')
+              .replace(/\b(av\.?|jr\.?|psje\.?|calle)\b/gi, '')
+              .replace(/\b(urb\.?|mz\.?|mzb|lt\.?|lote|manzana)\s*[a-z0-9\-]*/gi, '')
+              .replace(/\b\d+[a-z\-]*\b/gi, '')
+              .replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+            await new Promise(resolve => setTimeout(resolve, 400));
+            result = await buscarEnNominatim(sinExtras);
+          }
+
+          if (result) {
+            const lat = parseFloat(result.lat);
+            const lon = parseFloat(result.lon);
             bounds.push([lat, lon]);
 
             const marker = L.marker([lat, lon]).addTo(markersLayer);
@@ -456,7 +468,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         } catch (err) {
           noUbicados.push(`${i + 1}. ${r.nombre}`);
         }
-        // Pequeña pausa para respetar el límite de consultas gratuitas de OpenStreetMap
         await new Promise(resolve => setTimeout(resolve, 650));
       }
 
@@ -467,7 +478,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       estado.textContent = `Listo: ${bounds.length} de ${registros.length} puntos ubicados en el mapa.`;
       if (noUbicados.length > 0) {
         noUbicadosEl.classList.remove('hidden');
-        noUbicadosEl.textContent = `No se pudieron ubicar automáticamente (${noUbicados.length}): ${noUbicados.join(' | ')}. Simplifica la dirección en la tabla e intenta de nuevo.`;
+        noUbicadosEl.textContent = `No se pudieron ubicar automáticamente (${noUbicados.length}): ${noUbicados.join(' | ')}.`;
       }
     }
   </script>
