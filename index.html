@@ -38,7 +38,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
           <h2 class="text-sm font-bold text-slate-800">Opción A: Subir Excel (.xlsx) o CSV</h2>
-          <p class="text-xs text-slate-500">Carga tu archivo y todos los puntos aparecerán en el mapa listos para picar.</p>
+          <p class="text-xs text-slate-500">Carga tu archivo y los puntos reales aparecerán en el mapa listos para picar.</p>
         </div>
         <label class="cursor-pointer px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2 self-start sm:self-auto">
           <span>📂 Subir Excel / CSV</span>
@@ -95,10 +95,10 @@
     <section id="seccionMapa" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Todos tus puntos en el mapa (toca cualquier pin para ir)</h2>
+          <h2 class="text-base font-bold text-slate-900">Mapa de puntos (buscador Photon + ArcGIS)</h2>
           <p id="estadoGeocoding" class="text-xs text-slate-500">Ubicando direcciones...</p>
           <p class="text-[11px] text-slate-600 mt-0.5">
-            🔵 Pendiente &nbsp;|&nbsp; 🟠 Pendiente (ubicación aproximada) &nbsp;|&nbsp; 🟢 Entregado
+            🔵 Pendiente (ubicado) &nbsp;|&nbsp; 🟢 Entregado &nbsp;|&nbsp; 🔴 Tu GPS
           </p>
         </div>
         <button onclick="mostrarEnMapaIntegrado()" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
@@ -106,7 +106,7 @@
         </button>
       </div>
       <div id="map"></div>
-      <p id="resumenNoUbicados" class="hidden mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2"></p>
+      <div id="resumenNoUbicados" class="hidden mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3"></div>
     </section>
 
     <!-- Lista / Tabla de paradas -->
@@ -150,7 +150,6 @@ Lupe Vargas\t51.991.405.905\tLIMA\tRÍMAC\tJr. Gral. Pezet 212ENTREGAR DE 7 AM A
 Maribel lizarraga\t913.910.138\tLIMA\tRÍMAC\tAv. Morro de Arica 130, Rímac 15094Av. Morro de Arica 130, Rímac 15094
 Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt cdra 2 alcazar`;
 
-    // Íconos de colores
     const mkIcon = (color) => L.icon({
       iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${color}.png`,
       shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
@@ -160,7 +159,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       shadowSize: [41, 41]
     });
     const iconoAzul = mkIcon('blue');
-    const iconoNaranja = mkIcon('orange');
     const iconoVerde = mkIcon('green');
     const iconoRojo = mkIcon('red');
 
@@ -249,7 +247,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
               entregado: false,
               lat: null,
               lon: null,
-              esAproximado: false,
               distanciaKm: null
             };
           });
@@ -299,7 +296,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
           entregado: false,
           lat: null,
           lon: null,
-          esAproximado: false,
           distanciaKm: null
         });
       });
@@ -418,7 +414,7 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       registros.forEach((r, idx) => {
         if (r.lat === null || r.lon === null) return;
         bounds.push([r.lat, r.lon]);
-        const icon = r.entregado ? iconoVerde : (r.esAproximado ? iconoNaranja : iconoAzul);
+        const icon = r.entregado ? iconoVerde : iconoAzul;
         const urlNav = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r.direccionMapa)}&travelmode=driving`;
         const telLimpio = r.telefono.length === 9 ? '51' + r.telefono : r.telefono;
 
@@ -426,7 +422,6 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         marker.bindPopup(`
           <div style="font-size:13px; line-height:1.4; min-width:190px;">
             <strong>${idx + 1}. ${r.nombre}</strong>
-            ${r.esAproximado && !r.entregado ? '<br/><span style="color:#c2410c; font-weight:600; font-size:11px;">⚠ Ubicación aproximada</span>' : ''}
             ${r.distanciaKm !== null ? `<br/><span style="color:#4338ca; font-weight:600; font-size:11px;">A ${r.distanciaKm.toFixed(2)} km de ti</span>` : ''}
             <br/><span style="color:#475569; font-size:12px;">${r.direccionOriginal}</span>
             <div style="margin-top:8px; display:flex; flex-direction:column; gap:5px;">
@@ -449,11 +444,32 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
       }
     }
 
-    async function buscarEnNominatim(query) {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pe&q=${encodeURIComponent(query)}`;
+    // Buscador 1: ArcGIS World Geocoder (muy bueno en Perú y sin límite estricto)
+    async function buscarEnArcGIS(query) {
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(query)}&countryCode=PER&maxLocations=1`;
       const res = await fetch(url);
+      if (!res.ok) return null;
       const data = await res.json();
-      return (data && data.length > 0) ? data[0] : null;
+      if (data && data.candidates && data.candidates.length > 0) {
+        const c = data.candidates[0];
+        if (c.score >= 70 && c.location) {
+          return { lat: c.location.y, lon: c.location.x };
+        }
+      }
+      return null;
+    }
+
+    // Buscador 2: Photon (Komoot) con foco en Lima
+    async function buscarEnPhoton(query) {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1&lat=-12.03&lon=-77.03`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.features && data.features.length > 0) {
+        const coords = data.features[0].geometry.coordinates;
+        return { lat: coords[1], lon: coords[0] };
+      }
+      return null;
     }
 
     async function mostrarEnMapaIntegrado() {
@@ -473,64 +489,39 @@ Alexander Solano\t926.956.144\tLIMA\tRÍMAC\tAv camino de amancaes 100 rimacAlt 
         setTimeout(() => mapInstance.invalidateSize(), 100);
       }
 
-      const aproximados = [];
-      const centroRimac = [-12.032, -77.028];
+      const noUbicados = [];
+      let ubicados = 0;
 
       for (let i = 0; i < registros.length; i++) {
         const r = registros[i];
         estado.textContent = `Ubicando ${i + 1} de ${registros.length}: ${r.nombre}...`;
-        let result = null;
-        r.esAproximado = false;
+        r.lat = null;
+        r.lon = null;
 
         try {
-          result = await buscarEnNominatim(r.direccionMapa);
-
+          let result = await buscarEnArcGIS(r.direccionMapa);
           if (!result) {
-            const sinExtras = r.direccionMapa
-              .replace(/\b(gral\.?|general)\b/gi, 'General')
-              .replace(/\b(av\.?|jr\.?|psje\.?|calle)\b/gi, '')
-              .replace(/\b(urb\.?|mz\.?|mzb|lt\.?|lote|manzana)\s*[a-z0-9\-]*/gi, '')
-              .replace(/\b\d+[a-z\-]*\b/gi, '')
-              .replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
-            await new Promise(res => setTimeout(res, 1100));
-            result = await buscarEnNominatim(sinExtras);
-            if (result) r.esAproximado = true;
-          }
-
-          if (!result) {
-            const zonas = ['flor de amancaes', 'el manzano', 'huascarán', 'huascaran', 'ciudad y campo', 'la huerta', 'alcázar', 'alcazar', 'caquetá', 'caqueta', 'amancaes'];
-            const textoBusq = (r.direccionMapa + ' ' + r.direccionOriginal).toLowerCase();
-            const zonaEncontrada = zonas.find(z => textoBusq.includes(z));
-            if (zonaEncontrada) {
-              await new Promise(res => setTimeout(res, 1100));
-              result = await buscarEnNominatim(`${zonaEncontrada}, ${capitalizarTexto(r.distrito)}, ${capitalizarTexto(r.ciudad)}, Perú`);
-              if (result) r.esAproximado = true;
-            }
+            result = await buscarEnPhoton(r.direccionMapa);
           }
 
           if (result) {
-            r.lat = parseFloat(result.lat);
-            r.lon = parseFloat(result.lon);
+            r.lat = result.lat;
+            r.lon = result.lon;
+            ubicados++;
           } else {
-            r.lat = centroRimac[0] + ((i % 5) - 2) * 0.0012;
-            r.lon = centroRimac[1] + (Math.floor(i / 5) - 1) * 0.0012;
-            r.esAproximado = true;
-            aproximados.push(`${i + 1}. ${r.nombre}`);
+            noUbicados.push(`${i + 1}. ${r.nombre}`);
           }
         } catch (err) {
-          r.lat = centroRimac[0] + ((i % 5) - 2) * 0.0012;
-          r.lon = centroRimac[1] + (Math.floor(i / 5) - 1) * 0.0012;
-          r.esAproximado = true;
-          aproximados.push(`${i + 1}. ${r.nombre}`);
+          noUbicados.push(`${i + 1}. ${r.nombre}`);
         }
         dibujarMarcadores();
-        await new Promise(res => setTimeout(res, 1100));
+        await new Promise(res => setTimeout(res, 250));
       }
 
-      estado.textContent = `Listo: toca cualquier pin en el mapa para navegar hacia ese punto o marcarlo como entregado.`;
-      if (aproximados.length > 0) {
+      estado.textContent = `Listo: ${ubicados} de ${registros.length} puntos ubicados con dirección real.`;
+      if (noUbicados.length > 0) {
         noUbicadosEl.classList.remove('hidden');
-        noUbicadosEl.textContent = `Pines naranjas (ubicación aproximada): ${aproximados.join(', ')}. Al tocar "Ir ahora (Google Maps)" sí te lleva a la dirección exacta.`;
+        noUbicadosEl.innerHTML = `<strong>No se ubicaron automáticamente (${noUbicados.length}):</strong> ${noUbicados.join(', ')}. No se inventó ningún pin falso; usa el botón <strong>"Ir (Maps)"</strong> de su fila en la tabla para abrirlos directo en Google Maps.`;
       }
     }
 
