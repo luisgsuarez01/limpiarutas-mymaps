@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LimpiaRutas Entregas (GPS)</title>
+  <title>LimpiaRutas GPS</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,8 +11,6 @@
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/854/854878.png" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SheetJS para exportar Excel (.xlsx) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Leaflet para mapa interactivo -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -27,10 +25,10 @@
     <header class="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          LimpiaRutas <span class="text-blue-600">GPS + Excel</span>
+          LimpiaRutas <span class="text-blue-600">GPS</span>
         </h1>
         <p class="text-sm text-slate-600 mt-1">
-          Pega tus direcciones: los pines aparecen automáticamente en el mapa y puedes editar coordenadas exactas o descargar tu Excel.
+          Pega tus direcciones: los pines aparecen automáticamente en el mapa y puedes editar coordenadas exactas o gestionar tu ruta.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -44,10 +42,10 @@
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5">
       <div>
         <label for="inputTexto" class="block text-base font-bold text-slate-800 mb-1">
-          Pegar direcciones escritas (WhatsApp / Excel)
+          Pegar direcciones (WhatsApp / Lista)
         </label>
         <p class="text-xs text-slate-500 mb-2">
-          Pega la lista tal como te llega; la app limpia los teléfonos y direcciones, busca los pines en el mapa y te deja descargar el <strong>Excel (.xlsx)</strong>.
+          Pega la lista tal como te llega; la app limpia los teléfonos y direcciones y busca los pines automáticamente en el mapa.
         </p>
         <textarea
           id="inputTexto"
@@ -82,12 +80,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
         <div class="flex flex-wrap gap-2">
           <button onclick="ordenarPorMiUbicacion()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
             📍 Ordenar por cercanía (mi GPS)
-          </button>
-          <button onclick="exportarExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            📥 Descargar Excel (.xlsx)
-          </button>
-          <button onclick="exportarCSV()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-            Descargar CSV
           </button>
         </div>
       </div>
@@ -501,37 +493,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       if (fitBounds && bounds.length > 0) {
         mapInstance.fitBounds(bounds, { padding: [35, 35] });
       }
-    }
-
-    function exportarExcel() {
-      const rows = registros.map(r => ({
-        'Nombre': r.nombre,
-        'Teléfono': r.telefono,
-        'Dirección': r.direccion,
-        'Referencia': r.referencia,
-        'Latitud': r.lat ?? '',
-        'Longitud': r.lon ?? '',
-        'Estado': r.entregado ? 'Entregado' : 'Pendiente'
-      }));
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Entregas');
-      XLSX.writeFile(wb, 'entregas_limpias.xlsx');
-    }
-
-    function exportarCSV() {
-      const headers = ['Nombre', 'Teléfono', 'Dirección', 'Referencia', 'Latitud', 'Longitud', 'Estado'];
-      const csvRows = [headers.join(',')];
-      registros.forEach(r => {
-        const vals = [r.nombre, r.telefono, r.direccion, r.referencia, r.lat ?? '', r.lon ?? '', r.entregado ? 'Entregado' : 'Pendiente']
-          .map(v => `"${String(v || '').replace(/"/g, '""')}"`);
-        csvRows.push(vals.join(','));
-      });
-      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'entregas_limpias.csv';
-      link.click();
     }
   </script>
 </body>
