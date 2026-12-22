@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/854/854878.png" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SheetJS para leer y exportar Excel (.xlsx) -->
+  <!-- SheetJS para exportar Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Leaflet para mapa interactivo -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -30,39 +30,21 @@
           LimpiaRutas <span class="text-blue-600">GPS + Excel</span>
         </h1>
         <p class="text-sm text-slate-600 mt-1">
-          Pega tus direcciones o sube tu Excel: los pines aparecen automáticamente en el mapa y puedes editar coordenadas exactas si deseas.
+          Pega tus direcciones: los pines aparecen automáticamente en el mapa y puedes editar coordenadas exactas o descargar tu Excel.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button onclick="descargarPlantilla()" class="px-3 py-2 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-sm">
-          📄 Plantilla Excel
-        </button>
         <button onclick="cargarEjemplo()" class="px-3 py-2 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition shadow-sm">
           Cargar ejemplo
         </button>
       </div>
     </header>
 
-    <!-- Entrada de datos: Excel O Texto -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5 space-y-5">
-      <!-- Opción A: Subir Excel -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
-        <div>
-          <h2 class="text-base font-bold text-slate-800">Opción A: Subir Excel (.xlsx) o CSV</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
-            Lee columnas <code>Nombre</code>, <code>Teléfono</code>, <code>Dirección</code>, <code>Referencia</code>, <code>Latitud</code> y <code>Longitud</code> (si faltan coordenadas, las busca en el mapa).
-          </p>
-        </div>
-        <label class="cursor-pointer px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0">
-          <span>📂 Subir Excel / CSV</span>
-          <input type="file" id="inputArchivo" accept=".xlsx,.xls,.csv" class="hidden" onchange="cargarArchivoExcel(event)" />
-        </label>
-      </div>
-
-      <!-- Opción B: Pegar texto -->
+    <!-- Entrada de datos: Solo pegar texto -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 mb-5">
       <div>
         <label for="inputTexto" class="block text-base font-bold text-slate-800 mb-1">
-          Opción B: Pegar direcciones escritas (WhatsApp / Excel)
+          Pegar direcciones escritas (WhatsApp / Excel)
         </label>
         <p class="text-xs text-slate-500 mb-2">
           Pega la lista tal como te llega; la app limpia los teléfonos y direcciones, busca los pines en el mapa y te deja descargar el <strong>Excel (.xlsx)</strong>.
@@ -116,7 +98,7 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Mapa de entregas (toca cualquier pin para ir)</h2>
-          <p id="estadoGeocoding" class="text-xs text-slate-500">Listo. Pega direcciones o sube un Excel para ver los pines.</p>
+          <p id="estadoGeocoding" class="text-xs text-slate-500">Listo. Pega direcciones para ver los pines.</p>
           <p class="text-[11px] text-slate-600 mt-0.5">
             🔵 Pendiente &nbsp;|&nbsp; 🟢 Entregado &nbsp;|&nbsp; 🔴 Tu GPS actual
           </p>
@@ -223,31 +205,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       return Number.isFinite(num) ? num : null;
     }
 
-    function descargarPlantilla() {
-      const ejemplo = [
-        {
-          'Nombre': 'Ejemplo Cliente 1',
-          'Teléfono': '951588614',
-          'Dirección': 'Av. El Sol 759, Rímac',
-          'Referencia': 'Portón verde',
-          'Latitud': -12.02561,
-          'Longitud': -77.02893
-        },
-        {
-          'Nombre': 'Ejemplo Cliente 2',
-          'Teléfono': '903028516',
-          'Dirección': 'Av. Alcázar 200, Rímac',
-          'Referencia': 'Frente al parque',
-          'Latitud': -12.03142,
-          'Longitud': -77.03115
-        }
-      ];
-      const ws = XLSX.utils.json_to_sheet(ejemplo);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Plantilla');
-      XLSX.writeFile(wb, 'plantilla_entregas_lat_lon.xlsx');
-    }
-
     function cargarEjemplo() {
       registros = [
         { nombre: 'Elizabeth Guibovich', telefono: '951588614', direccion: 'Av. El Sol 759, Rímac, Lima, Perú', referencia: 'Av. El Sol 759 Rimac', lat: -12.02561, lon: -77.02893, entregado: false, distanciaKm: null },
@@ -259,20 +216,19 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
     }
 
     function limpiarTodo() {
-      document.getElementById('inputArchivo').value = '';
       document.getElementById('inputTexto').value = '';
       registros = [];
       userLocation = null;
       document.getElementById('panelAcciones').classList.add('hidden');
       document.getElementById('seccionTabla').classList.add('hidden');
       document.getElementById('avisoSinCoords').classList.add('hidden');
-      document.getElementById('estadoGeocoding').textContent = 'Listo. Pega direcciones o sube un Excel para ver los pines.';
+      document.getElementById('estadoGeocoding').textContent = 'Listo. Pega direcciones para ver los pines.';
       if (markersLayer) markersLayer.clearLayers();
     }
 
     function procesarTexto() {
       const raw = document.getElementById('inputTexto').value.trim();
-      if (!raw) return alert('Pega primero tu lista de direcciones o sube un Excel.');
+      if (!raw) return alert('Pega primero tu lista de direcciones.');
       const lineas = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
 
       registros = lineas.map(linea => {
@@ -311,60 +267,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
       });
 
       abrirVista(true);
-    }
-
-    function cargarArchivoExcel(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-          if (!rows || rows.length === 0) return alert('El archivo está vacío.');
-
-          registros = rows.map(row => {
-            const keys = Object.keys(row);
-            const findVal = (patterns) => {
-              for (const k of keys) {
-                const kl = k.toLowerCase().trim();
-                if (patterns.some(p => kl === p || kl.includes(p))) return row[k];
-              }
-              return '';
-            };
-
-            const nombre = String(findVal(['nombre', 'cliente', 'name']) || 'Cliente').trim();
-            const telefono = limpiarTelefono(findVal(['tel', 'cel', 'phone', 'whatsapp', 'número', 'numero']));
-            const direccion = String(findVal(['dirección', 'direccion', 'address']) || '').trim();
-            const referencia = String(findVal(['referencia', 'ref', 'nota', 'original']) || '').trim();
-
-            let lat = parseCoord(findVal(['latitud', 'latitude', 'lat']));
-            let lon = parseCoord(findVal(['longitud', 'longitude', 'lon', 'lng']));
-
-            if (lat === null || lon === null) {
-              const coordsStr = String(findVal(['coordenada', 'coords', 'gps', 'ubicación', 'ubicacion']) || '');
-              const parts = coordsStr.split(/[,\s;]+/).map(parseCoord).filter(v => v !== null);
-              if (parts.length >= 2) {
-                lat = parts[0];
-                lon = parts[1];
-              }
-            }
-
-            const estadoRaw = String(findVal(['estado', 'status']) || '').toLowerCase();
-            const entregado = estadoRaw.includes('entregado') || estadoRaw === 'si' || estadoRaw === 'ok';
-
-            return { nombre, telefono, direccion, referencia, lat, lon, entregado, distanciaKm: null };
-          });
-
-          const hayFaltantes = registros.some(r => r.lat === null || r.lon === null);
-          abrirVista(hayFaltantes);
-        } catch (err) {
-          alert('No se pudo leer el archivo. Verifica que sea un .xlsx, .xls o .csv válido.');
-        }
-      };
-      reader.readAsArrayBuffer(file);
     }
 
     function abrirVista(autoBuscar) {
@@ -417,7 +319,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
         return;
       }
 
-      let encontrados = 0;
       for (let i = 0; i < registros.length; i++) {
         const r = registros[i];
         if (r.lat !== null && r.lon !== null) continue;
@@ -429,7 +330,6 @@ Elizabeth Guibovich	951.588.614	LIMA	RÍMAC	Av. El Sol 759 Rimac"
           if (result) {
             r.lat = parseFloat(result.lat.toFixed(6));
             r.lon = parseFloat(result.lon.toFixed(6));
-            encontrados++;
             if (userLocation) {
               r.distanciaKm = calcularDistanciaKm(userLocation[0], userLocation[1], r.lat, r.lon);
             }
